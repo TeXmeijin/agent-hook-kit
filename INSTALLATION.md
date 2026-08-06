@@ -29,6 +29,56 @@ Do not install the package globally or copy the framework into the project.
 Each project should record its selected version in its package manifest and
 lockfile.
 
+## Install for user-level Hooks
+
+Hooks shared by every project should use a dedicated user configuration
+directory instead of a consuming project. Do not use `npm install -g`.
+
+```text
+~/.config/agent-hook-kit/
+├── package.json
+├── package-lock.json
+├── agent-hooks.config.mts
+├── functions/
+├── tests/
+└── logs/
+```
+
+Create `~/.config/agent-hook-kit/package.json` with an exact version:
+
+```json
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "agent-hook-kit": "0.1.0-alpha.1"
+  }
+}
+```
+
+Install it in that directory:
+
+```sh
+npm install --prefix "$HOME/.config/agent-hook-kit"
+```
+
+Use the same `agent-hooks.config.mts` and `functions/` layout as a
+project-local installation. Add the following command to each required event
+in `~/.claude/settings.json` and `~/.codex/hooks.json`, respectively:
+
+```text
+# Claude Code
+node "$HOME/.config/agent-hook-kit/node_modules/agent-hook-kit/dist/cli.js" run --runtime claude --config "$HOME/.config/agent-hook-kit/agent-hooks.config.mts" --error-log "$HOME/.config/agent-hook-kit/logs/errors.jsonl"
+
+# Codex
+node "$HOME/.config/agent-hook-kit/node_modules/agent-hook-kit/dist/cli.js" run --runtime codex --config "$HOME/.config/agent-hook-kit/agent-hooks.config.mts" --error-log "$HOME/.config/agent-hook-kit/logs/errors.jsonl"
+```
+
+Use the tool matchers and the event registration boundaries documented below.
+Append the Agent Hook Kit entry to each event array without replacing existing
+Hooks. To upgrade, update only this dedicated directory's package manifest and
+lockfile.
+
 ## Add a Hook module
 
 ```text

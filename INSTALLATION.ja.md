@@ -26,6 +26,50 @@ yarn add -D --exact agent-hook-kit@alpha
 
 グローバルinstallや、framework本体のproject内へのコピーは不要です。各projectで選択したversionをpackage manifestとlockfileへ記録してください。
 
+## グローバルHookとしてinstallする
+
+すべてのprojectで使うHookは、利用projectではなく、ユーザー設定用の専用directoryへversion固定でinstallします。`npm install -g`は使いません。
+
+```text
+~/.config/agent-hook-kit/
+├── package.json
+├── package-lock.json
+├── agent-hooks.config.mts
+├── functions/
+├── tests/
+└── logs/
+```
+
+最初に`~/.config/agent-hook-kit/package.json`を作成します。
+
+```json
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "agent-hook-kit": "0.1.0-alpha.1"
+  }
+}
+```
+
+そのdirectoryでinstallします。
+
+```sh
+npm install --prefix "$HOME/.config/agent-hook-kit"
+```
+
+`agent-hooks.config.mts`と`functions/`の構成はproject-localの場合と同じです。Claude Codeでは`~/.claude/settings.json`、Codexでは`~/.codex/hooks.json`へ、次のcommandを必要なeventごとに追加します。
+
+```text
+# Claude Code
+node "$HOME/.config/agent-hook-kit/node_modules/agent-hook-kit/dist/cli.js" run --runtime claude --config "$HOME/.config/agent-hook-kit/agent-hooks.config.mts" --error-log "$HOME/.config/agent-hook-kit/logs/errors.jsonl"
+
+# Codex
+node "$HOME/.config/agent-hook-kit/node_modules/agent-hook-kit/dist/cli.js" run --runtime codex --config "$HOME/.config/agent-hook-kit/agent-hooks.config.mts" --error-log "$HOME/.config/agent-hook-kit/logs/errors.jsonl"
+```
+
+`PreToolUse`と`PostToolUse`のmatcher、および先に登録できるeventの範囲は、後述の表と同じです。既存のHook設定は置き換えず、各eventの配列へAgent Hook Kitのentryを追加してください。versionを更新するときは、この専用directoryのpackage manifestとlockfileだけを更新します。
+
 ## Hook Moduleを追加する
 
 ```text
