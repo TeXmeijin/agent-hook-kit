@@ -1,26 +1,31 @@
-# アーキテクチャ
+# Architecture
 
-Agent Hook Kitは、runtime固有の入出力と再利用可能なHook処理を分離する。各projectはHook定義を所有し、packageはpayload検証、共通型、処理の実行、runtime固有responseへの変換を担う。
+[English](./ARCHITECTURE.md) | [日本語](./ARCHITECTURE.ja.md)
 
-## Hookの実行経路
+Agent Hook Kit separates runtime-specific input and output from reusable Hook
+logic. Each project owns its Hook definitions, while the package validates
+payloads, provides shared types, evaluates Hooks, and converts effects into
+runtime-specific responses.
+
+## Hook execution path
 
 ```mermaid
 flowchart TB
-    A[Claude Code設定] --> C[Agent Hook Kit CLI]
-    B[Codex Hook設定] --> C
-    C --> D[Runtime Adapterでdecode]
-    D --> E[型付き共通Event]
+    A[Claude Code configuration] --> C[Agent Hook Kit CLI]
+    B[Codex Hook configuration] --> C
+    C --> D[Decode with Runtime Adapter]
+    D --> E[Typed shared event]
     E --> F[Hook Kernel]
     F --> M[Hook Module]
     M --> G[Detector]
     M --> H[ContextProvider]
     G --> I[Hook Effect]
     H --> I
-    I --> J[Runtime Adapterでencode]
-    J --> K[標準出力と終了code]
+    I --> J[Encode with Runtime Adapter]
+    J --> K[Standard output and exit code]
 ```
 
-## 一回のHook呼び出し
+## One Hook invocation
 
 ```mermaid
 sequenceDiagram
@@ -30,50 +35,53 @@ sequenceDiagram
     participant K as Hook Kernel
     participant P as Project Hook Program
 
-    R->>C: 標準入力へruntime固有JSON
-    C->>A: runtimeとeventに応じてdecode
-    alt payloadが既知の契約と一致する
-        A-->>K: 型付き共通Event
-        K->>P: 対象のProviderとDetectorを実行
+    R->>C: Runtime-specific JSON through standard input
+    C->>A: Decode for the selected runtime and event
+    alt Payload matches a known contract
+        A-->>K: Typed shared event
+        K->>P: Run matching providers and detectors
         P-->>K: Hook Effect
-        K->>A: Effectを渡す
-        A-->>C: runtime固有response
-        C-->>R: JSONまたは空の標準出力
-    else 必須fieldの欠落または型の不一致
+        K->>A: Pass the effect
+        A-->>C: Runtime-specific response
+        C-->>R: JSON or empty standard output
+    else Required field is missing or has the wrong type
         A-->>K: Adapter Error
-        K-->>C: 入力本文を含まない診断と失敗時方針
-        C-->>R: runtime固有の許可または拒否response
+        K-->>C: Payload-free diagnostic and failure policy
+        C-->>R: Runtime-specific allow or deny response
     end
 ```
 
-## 型とAdapterの配置
+## Types and adapters
 
 ```text
 src/model.ts
-  runtime固有の入力型
-  共通Hook Event
-  runtime固有Sourceの拡張型
+  Runtime-specific input types
+  Shared Hook events
+  Runtime-specific source extensions
   Hook Effect
 
 src/adapters/claude.ts
-  Claude Code payloadのruntime検証
-  Claude Code JSONから共通Eventへの変換
-  Hook EffectからClaude Code responseへの変換
+  Runtime validation of Claude Code payloads
+  Conversion from Claude Code JSON to shared events
+  Conversion from Hook effects to Claude Code responses
 
 src/adapters/codex.ts
-  Codex CLI payloadのruntime検証
-  Codex JSONから共通Eventへの変換
-  Hook EffectからCodex responseへの変換
+  Runtime validation of Codex CLI payloads
+  Conversion from Codex JSON to shared events
+  Conversion from Hook effects to Codex responses
 
 src/kernel.ts
-  失敗時方針
-  DetectorとContextProviderの実行
-  process内診断
+  Failure policies
+  Detector and ContextProvider execution
+  In-process diagnostics
 ```
 
-## 利用project内の配置
+## Consuming-project layout
 
-利用projectはAgent Hook Kitを開発用dependencyとしてinstallする。固有のルールは共有しやすい`.claude/hooks/agent-hook-kit/`へ置き、中央のconfigと個別のHook Moduleを分離する。
+Install Agent Hook Kit as a development dependency in each consuming project.
+Keep project-specific rules under the shareable
+`.claude/hooks/agent-hook-kit/` directory, with the central configuration
+separate from individual Hook Modules.
 
 ```text
 project/
@@ -93,14 +101,33 @@ project/
     └── agent-hook-kit/
 ```
 
-フレームワーク本体をproject固有のhidden directoryへコピーしない。各projectがpackage versionを独立して選択し、lockfileへ記録する。
+Do not copy the framework itself into a project-specific hidden directory.
+Each project selects its package version independently and records it in its
+lockfile.
 
-`agent-hooks.config.ts`は`loadHookModules()`で`functions/*.hook.ts`をファイル名順に読込する。各Moduleは`defineHookModule()`の戻り値をdefault exportする。Hook追加時に中央の登録配列を変更しないため、複数人が別々のHookを追加しても同じ行で競合しにくい。同じIDが複数のModuleに存在する場合はconfig読込時に失敗させ、意図しない二重実行を防ぐ。ES moduleとして構成されていないprojectでは`.mts`と`.hook.mts`を使用する。
+`agent-hooks.config.ts` uses `loadHookModules()` to load
+`functions/*.hook.ts` in filename order. Each Module default-exports the value
+returned by `defineHookModule()`. Adding a Hook does not require changing a
+central registration array, reducing conflicts when several contributors add
+different Hooks. Duplicate IDs fail during configuration loading to prevent
+accidental double execution. Use `.mts` and `.hook.mts` in projects that are
+not configured as ES modules.
 
-Hook testは`defineHookTest()`で定義し、`.claude/hooks/*/tests/*.hook.test.ts`へ置く。`agent-hook-kit test`はprojectから唯一のtest directoryを探索し、各testをファイル名順に実行する。利用projectの`package.json`へ個別test scriptや中央のtest一覧を追加する必要はない。test directoryが複数ある特殊構成だけ`--tests`で明示する。
+Define Hook tests with `defineHookTest()` and place them under
+`.claude/hooks/*/tests/*.hook.test.ts`. `agent-hook-kit test` discovers the
+project's single test directory and runs each test in filename order. The
+consuming project does not need individual package scripts or a central test
+list. Only non-standard layouts with multiple test directories need an
+explicit `--tests` argument.
 
-## 現在の観測範囲
+## Current observability scope
 
-Kernelは、error分類、runtime、event、失敗時方針からなる、入力本文を含まない診断を生成する。raw prompt、command、path、patch、file内容は診断に含めない。
+The Kernel produces payload-free diagnostics containing an error category,
+runtime, event, and failure policy. Diagnostics do not include raw prompts,
+commands, paths, patches, or file contents.
 
-CLIへ`--error-log <path>`を指定した場合だけ、Adapterの契約不一致とCLI起動失敗をJSON Lines形式で記録する。ログ位置をruntimeのHook設定へ明記することで、初見のエージェントも設定から辿れる。Hook呼び出し回数の収集や外部送信は行わない。
+Only when `--error-log <path>` is specified does the CLI record Adapter
+contract mismatches and startup failures in JSON Lines format. Recording the
+log location in the runtime Hook configuration lets an unfamiliar agent find
+it from the configuration. Agent Hook Kit does not collect Hook invocation
+counts or send telemetry externally.

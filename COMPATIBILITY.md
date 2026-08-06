@@ -1,5 +1,7 @@
 # Runtime compatibility
 
+[English](./COMPATIBILITY.md) | [日本語](./COMPATIBILITY.ja.md)
+
 Agent Hook Kit does not install Claude Code or Codex CLI. Those programs invoke
 the Agent Hook Kit CLI and supply JSON through standard input.
 

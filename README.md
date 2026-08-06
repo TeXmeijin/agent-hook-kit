@@ -1,5 +1,7 @@
 # Agent Hook Kit
 
+[English](./README.md) | [日本語](./README.ja.md)
+
 Agent Hook Kit is a TypeScript framework for writing one Hook program that can
 run in Claude Code and Codex CLI.
 
@@ -67,7 +69,8 @@ The CLI finds the single test directory, loads test modules in filename order,
 and returns a non-zero exit code when a contract fails. `--tests <path>` is
 available only for non-standard or ambiguous layouts.
 
-This package is an alpha and is not published yet.
+This package is published on npm as an alpha release. Install it with
+`pnpm add -D agent-hook-kit@alpha`.
 
 - [Architecture](./ARCHITECTURE.md)
 - [Runtime compatibility](./COMPATIBILITY.md)
