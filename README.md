@@ -59,7 +59,8 @@ Pass `--error-log <path>` to the CLI to keep payload-free adapter and startup
 errors in a discoverable JSON Lines file.
 
 Project Hook tests do not require package scripts. Put tests under
-`.claude/hooks/<hook-directory>/tests/*.hook.test.ts` (or `.mts`) and run:
+`.claude/hooks/<hook-directory>/tests/*.hook.test.ts` (or `.mts`) and run the
+CLI with your package manager, for example:
 
 ```sh
 pnpm exec agent-hook-kit test
@@ -69,8 +70,8 @@ The CLI finds the single test directory, loads test modules in filename order,
 and returns a non-zero exit code when a contract fails. `--tests <path>` is
 available only for non-standard or ambiguous layouts.
 
-This package is published on npm as an alpha release. Install it with
-`pnpm add -D agent-hook-kit@alpha`.
+This package is published on npm as an alpha release.
 
+- [Installation](./INSTALLATION.md)
 - [Architecture](./ARCHITECTURE.md)
 - [Runtime compatibility](./COMPATIBILITY.md)

@@ -50,7 +50,7 @@ export default defineHooks({ modules });
 
 CLIへ`--error-log <path>`を渡すと、payloadを含まないAdapter errorと起動errorを、確認しやすいJSON Linesファイルへ記録できます。
 
-Project Hookのtestにpackage scriptは不要です。testを`.claude/hooks/<hook-directory>/tests/*.hook.test.ts`（または`.mts`）へ置き、次を実行します。
+Project Hookのtestにpackage scriptは不要です。testを`.claude/hooks/<hook-directory>/tests/*.hook.test.ts`（または`.mts`）へ置き、利用中のpackage managerからCLIを実行します。例えばpnpmでは次のように実行します。
 
 ```sh
 pnpm exec agent-hook-kit test
@@ -58,7 +58,8 @@ pnpm exec agent-hook-kit test
 
 CLIは単一のtest directoryを探索し、test Moduleをファイル名順に読み込み、契約違反があれば0以外の終了codeを返します。標準外の配置や候補が複数ある場合に限り、`--tests <path>`で明示できます。
 
-このpackageはalpha版としてnpmで公開されています。`pnpm add -D agent-hook-kit@alpha`でinstallできます。
+このpackageはalpha版としてnpmで公開されています。
 
+- [インストール](./INSTALLATION.ja.md)
 - [アーキテクチャ](./ARCHITECTURE.ja.md)
 - [Runtime互換性](./COMPATIBILITY.ja.md)
