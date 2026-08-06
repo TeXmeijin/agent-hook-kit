@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local agent context. Never publish these files.
+.claude/
+AGENTS.override.md

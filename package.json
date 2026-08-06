@@ -1,0 +1,56 @@
+{
+  "name": "agent-hook-kit",
+  "version": "0.1.0-alpha.0",
+  "description": "Typed, portable lifecycle hooks for coding agents",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TeXmeijin/agent-hook-kit.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "alpha"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@11.7.0",
+  "files": [
+    "dist",
+    "src",
+    "examples",
+    "README.md",
+    "ARCHITECTURE.md",
+    "COMPATIBILITY.md",
+    "compatibility.json",
+    "LICENSE"
+  ],
+  "bin": {
+    "agent-hook-kit": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testkit": {
+      "types": "./dist/testkit/index.d.ts",
+      "import": "./dist/testkit/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "verify": "pnpm typecheck && pnpm test && pnpm build",
+    "prepublishOnly": "pnpm verify",
+    "publish:alpha": "npm publish --access public --tag alpha"
+  },
+  "devDependencies": {
+    "@types/node": "^22.17.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

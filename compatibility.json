@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "verifiedOn": "2026-08-05",
+  "runtimes": {
+    "claude-code": {
+      "verifiedVersion": "2.1.222",
+      "minimumSupportedVersion": null,
+      "events": [
+        "PreToolUse",
+        "PostToolUse",
+        "UserPromptSubmit",
+        "SessionStart",
+        "Stop",
+        "WorktreeCreate",
+        "WorktreeRemove"
+      ],
+      "typeImplementation": "src/model.ts",
+      "adapterImplementation": "src/adapters/claude.ts"
+    },
+    "codex-cli": {
+      "verifiedVersion": "0.146.0",
+      "minimumSupportedVersion": null,
+      "events": [
+        "PreToolUse",
+        "PostToolUse",
+        "UserPromptSubmit",
+        "SessionStart",
+        "Stop"
+      ],
+      "typeImplementation": "src/model.ts",
+      "adapterImplementation": "src/adapters/codex.ts"
+    }
+  },
+  "node": {
+    "minimumVersion": "22.18.0",
+    "verifiedVersion": "22.22.0"
+  }
+}
