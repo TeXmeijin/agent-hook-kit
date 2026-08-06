@@ -132,6 +132,56 @@ export default defineHookModule({ detectors: [protectLockfile] });
 
 Runtimeごとにmatcherは異なりますが、`functions/`以下のHook処理は共通です。
 
+## 対応eventを登録する
+
+Agent Hook Kitは`functions/`以下の`*.hook.ts`、`*.hook.mts`と、対応するJavaScriptファイルをファイル名順に自動で読み込みます。各DetectorとContextProviderには対象eventを`on`で指定します。Runtimeからeventを受け取ると、Agent Hook Kitが`on`の一致を判定し、対象の処理だけを実行します。
+
+```ts
+const detector = defineDetector({
+  id: "example.detector",
+  on: "tool.before",
+  // ...
+});
+```
+
+そのため、個別のHook Moduleを追加するたびにClaude CodeやCodexの設定を変更する必要はありません。将来利用する可能性があるeventも、次の範囲では先にAgent Hook Kitへ接続できます。
+
+| Native event | Claude Code | Codex | Handlerがない場合 |
+|---|---:|---:|---|
+| `PreToolUse` | 対応 | 対応 | 空response |
+| `PostToolUse` | 対応 | 対応 | 空response |
+| `UserPromptSubmit` | 対応 | 対応 | 空response |
+| `SessionStart` | 対応 | 対応 | 空response |
+| `Stop` | 対応 | 対応 | 空response |
+| `WorktreeRemove` | 対応 | 非対応 | 空response |
+| `WorktreeCreate` | 対応 | 非対応 | 登録しない |
+
+`WorktreeCreate`は例外です。このeventはresponseとしてworktree pathを必要とするため、`setWorktreePath()`を返すDetectorを実装してからClaude Codeへ登録してください。
+
+自動読込では、`on`によって実行対象を絞る前にすべてのHook Moduleをimportします。Moduleのtop-levelには副作用のある処理を置かないでください。
+
+## Tool matcherを設定する
+
+`PreToolUse`と`PostToolUse`では、Agent Hook KitのAdapterが現在解釈できるtoolだけをmatcherへ指定します。
+
+```text
+Claude Code: Bash|Edit|Write|MultiEdit|NotebookEdit
+Codex:       Bash|apply_patch
+```
+
+matcherは実行回数を減らすためだけの設定ではありません。未対応toolのpayloadをAgent Hook Kitへ渡さないための入力境界でもあります。未対応toolを渡すとAdapter errorになり、対象eventにfail-closedのenforce Detectorがある場合はtoolを拒否する可能性があります。
+
+Hook Module内では、共通eventへ変換されたtoolの種類や内容を使って、さらに対象を絞り込みます。
+
+```ts
+detect({ event }) {
+  if (event.data.tool.kind !== "file.mutation") return;
+  // project固有の処理
+}
+```
+
+Runtime設定のmatcherは対応toolの範囲を定め、各Hook Moduleは実際に処理するeventや条件を判定します。
+
 ## Hook testを実行する
 
 testを`.claude/hooks/agent-hook-kit/tests/*.hook.test.mts`へ置き、package scriptを追加せずCLIを実行します。

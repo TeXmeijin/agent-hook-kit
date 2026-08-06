@@ -138,6 +138,67 @@ same project Hook configuration and modules are reused:
 
 Runtime matchers differ, but the Hook modules under `functions/` remain shared.
 
+## Register supported events
+
+Agent Hook Kit automatically loads `*.hook.ts`, `*.hook.mts`, and their
+JavaScript equivalents under `functions/` in filename order. Each Detector and
+ContextProvider declares its event with `on`. After a runtime event is decoded,
+Agent Hook Kit runs only definitions whose `on` value matches the shared event.
+
+```ts
+const detector = defineDetector({
+  id: "example.detector",
+  on: "tool.before",
+  // ...
+});
+```
+
+Adding a Hook Module therefore does not require another runtime configuration
+change. The following events can be connected to Agent Hook Kit before a
+matching Module is added:
+
+| Native event | Claude Code | Codex | Without a matching definition |
+|---|---:|---:|---|
+| `PreToolUse` | Supported | Supported | Empty response |
+| `PostToolUse` | Supported | Supported | Empty response |
+| `UserPromptSubmit` | Supported | Supported | Empty response |
+| `SessionStart` | Supported | Supported | Empty response |
+| `Stop` | Supported | Supported | Empty response |
+| `WorktreeRemove` | Supported | Not supported | Empty response |
+| `WorktreeCreate` | Supported | Not supported | Do not register yet |
+
+`WorktreeCreate` is the exception. Its response must contain a worktree path,
+so register it only after adding a Detector that returns `setWorktreePath()`.
+
+Autoloading imports every Hook Module before filtering definitions by `on`.
+Keep Module top-level code free of side effects.
+
+## Configure tool matchers
+
+For `PreToolUse` and `PostToolUse`, match only tools that the current adapters
+can decode:
+
+```text
+Claude Code: Bash|Edit|Write|MultiEdit|NotebookEdit
+Codex:       Bash|apply_patch
+```
+
+The matcher is an input boundary, not only a performance filter. Passing an
+unsupported tool payload to Agent Hook Kit produces an Adapter error and may
+deny the tool when a matching enforcement Detector uses fail-closed behavior.
+
+Hook Modules can further narrow the shared event by tool kind or content:
+
+```ts
+detect({ event }) {
+  if (event.data.tool.kind !== "file.mutation") return;
+  // Apply the project rule.
+}
+```
+
+Runtime matchers define the supported native tool boundary. Hook Modules decide
+which decoded events require project-specific processing.
+
 ## Run Hook tests
 
 Place tests under
