@@ -75,3 +75,4 @@ This package is published on npm as an alpha release.
 - [Installation](./INSTALLATION.md)
 - [Architecture](./ARCHITECTURE.md)
 - [Runtime compatibility](./COMPATIBILITY.md)
+- [Releasing](./RELEASING.md)

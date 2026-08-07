@@ -63,3 +63,4 @@ CLIは単一のtest directoryを探索し、test Moduleをファイル名順に�
 - [インストール](./INSTALLATION.ja.md)
 - [アーキテクチャ](./ARCHITECTURE.ja.md)
 - [Runtime互換性](./COMPATIBILITY.ja.md)
+- [リリース](./RELEASING.ja.md)
