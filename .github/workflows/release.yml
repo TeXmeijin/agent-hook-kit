@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Create or update the release pull request
         id: release
-        uses: googleapis/release-please-action@8b8fd2cc23b2e18957157a9d923d75aa0c6f6ad5 # v4
+        uses: googleapis/release-please-action@0dfd8538845b8e92600d271a895a5372865d4062 # v5
 
   stage_npm_package:
     needs: release_please
