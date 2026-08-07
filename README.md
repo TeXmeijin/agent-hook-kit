@@ -2,75 +2,83 @@
 
 [English](./README.md) | [日本語](./README.ja.md)
 
-Agent Hook Kit is a TypeScript framework for writing one Hook program that can
-run in Claude Code and Codex CLI.
+Agent Hook Kit lets you write a hook once in TypeScript and use it with both Claude Code and Codex CLI. It converts their different input and output formats so the hook logic can stay the same.
 
-It converts each runtime's JSON payload into a shared event, runs typed
-detectors or context providers, and converts the result back into the native
-response expected by that runtime.
+This package is currently an alpha release. See the [installation guide](./INSTALLATION.md) to get started.
 
-```text
-Claude Code / Codex
-        ↓ native Hook JSON
-Runtime Adapter
-        ↓ typed shared event
-Detector / ContextProvider
-        ↓ Hook effect
-Runtime Adapter
-        ↓ native Hook response
-Claude Code / Codex
-```
+## What you can build
 
-Implemented events:
-
-- tool execution before and after
-- user prompt submission
-- session start
-- agent stop
-- worktree creation and removal (Claude Code native lifecycle)
-
-Repository layout:
-
-```text
-src/adapters/   Runtime payload decoders and response encoders
-src/model.ts    Shared events, runtime sources, and effects
-src/kernel.ts   Hook evaluation
-src/module-loader.ts  Project Hook Module autoloading
-src/testkit/    Contract-test fixtures
-examples/       Environment-independent examples
-```
-
-Project Hooks can be split into conflict-resistant modules. The root config
-loads only files named `*.hook.ts` or their compiled JavaScript equivalents in
-deterministic filename order.
+For example, this hook prevents direct edits to `package-lock.json`:
 
 ```ts
-import { defineHooks, loadHookModules } from "agent-hook-kit";
+import { defineDetector, defineHookModule, deny } from "agent-hook-kit";
 
-const modules = await loadHookModules(new URL("./functions/", import.meta.url));
-export default defineHooks({ modules });
+const protectLockfile = defineDetector({
+  id: "example.protect-lockfile",
+  intent: "enforce",
+  on: "tool.before",
+
+  detect({ event }) {
+    if (event.data.tool.kind !== "file.mutation") return;
+
+    const editsLockfile = event.data.tool.changes.some(
+      ({ path }) => path === "package-lock.json",
+    );
+
+    if (editsLockfile) {
+      return deny("Use the package manager to update package-lock.json.");
+    }
+  },
+});
+
+export default defineHookModule({ detectors: [protectLockfile] });
 ```
 
-Use `.mts` / `.hook.mts` when the consuming project is not configured as an
-ES module. Duplicate Hook IDs fail during config loading instead of running the
-same rule twice.
+Configure Claude Code and Codex CLI to call the same Agent Hook Kit config, and this module runs in both. You do not need separate implementations for their native hook formats.
 
-Pass `--error-log <path>` to the CLI to keep payload-free adapter and startup
-errors in a discoverable JSON Lines file.
+You can use the same approach to:
 
-Project Hook tests do not require package scripts. Put tests under
-`.claude/hooks/<hook-directory>/tests/*.hook.test.ts` (or `.mts`) and run the
-CLI with your package manager, for example:
+- allow, warn about, or deny commands and file edits before they run
+- inspect results after a tool call
+- add instructions when the user submits a prompt
+- run logic when a session starts or an agent stops
+
+## How it works
+
+Claude Code and Codex CLI use different formats when they call hooks and read their results. Agent Hook Kit converts those formats and calls your shared TypeScript code.
+
+```text
+Claude Code ─┐
+             ├─→ Agent Hook Kit ─→ Shared hooks ─→ Result for each CLI
+Codex CLI ───┘
+```
+
+Each hook selects when it runs with the `on` property:
+
+| When | `on` value | Supported runtimes |
+|---|---|---|
+| Before a tool call | `tool.before` | Claude Code / Codex CLI |
+| After a tool call | `tool.after` | Claude Code / Codex CLI |
+| When the user submits a prompt | `user.prompt.submit` | Claude Code / Codex CLI |
+| When a session starts | `session.start` | Claude Code / Codex CLI |
+| When the agent stops | `agent.stop` | Claude Code / Codex CLI |
+| When a worktree is created or removed | `worktree.create` / `worktree.remove` | Claude Code only |
+
+See [runtime compatibility](./COMPATIBILITY.md) for runtime-specific differences and verified versions.
+
+## Adding more hooks
+
+Put each hook in its own `*.hook.ts` or `*.hook.mts` file. The included loader reads these files in filename order, so adding a hook does not require editing a central registry. This also reduces Git conflicts when several people add hooks at the same time.
+
+The included testkit can test project hooks without adding a test command to the project's `package.json`:
 
 ```sh
-pnpm exec agent-hook-kit test
+npx agent-hook-kit test
 ```
 
-The CLI finds the single test directory, loads test modules in filename order,
-and returns a non-zero exit code when a contract fails. `--tests <path>` is
-available only for non-standard or ambiguous layouts.
+See the [installation guide](./INSTALLATION.md) for the directory layout, Claude Code and Codex CLI configuration, and a test example.
 
-This package is published on npm as an alpha release.
+## Documentation
 
 - [Installation](./INSTALLATION.md)
 - [Architecture](./ARCHITECTURE.md)

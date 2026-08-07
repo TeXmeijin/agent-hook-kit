@@ -2,63 +2,83 @@
 
 [English](./README.md) | [日本語](./README.ja.md)
 
-Agent Hook Kitは、同じHookプログラムをClaude CodeとCodex CLIの両方で動かすためのTypeScriptフレームワークです。
+Agent Hook Kitは、Claude CodeとCodex CLI向けのフックをTypeScriptで一度書き、両方で使うためのライブラリです。両者で異なる入出力はAgent Hook Kitが変換するため、フック本体の処理を共通化できます。
 
-各runtimeのJSON payloadを共通eventへ変換し、型付きのDetectorまたはContextProviderを実行して、その結果を各runtimeが期待するresponseへ戻します。
+現在はalpha版です。導入方法は[インストールガイド](./INSTALLATION.ja.md)で説明しています。
 
-```text
-Claude Code / Codex
-        ↓ runtime固有のHook JSON
-Runtime Adapter
-        ↓ 型付き共通event
-Detector / ContextProvider
-        ↓ Hook effect
-Runtime Adapter
-        ↓ runtime固有のHook response
-Claude Code / Codex
-```
+## できること
 
-実装済みevent:
-
-- tool実行の前後
-- user promptの送信
-- session開始
-- agent停止
-- worktreeの作成と削除（Claude Code固有のlifecycle）
-
-Repository構成:
-
-```text
-src/adapters/   runtime payloadのdecodeとresponseのencode
-src/model.ts    共通event、runtime固有source、effect
-src/kernel.ts   Hookの評価
-src/module-loader.ts  project Hook Moduleの自動読込
-src/testkit/    契約test用fixture
-examples/       環境に依存しない利用例
-```
-
-Project Hookは、競合しにくい複数のModuleへ分割できます。root configは、`*.hook.ts`または対応するコンパイル済みJavaScriptだけを、ファイル名順で確定的に読み込みます。
+例えば、次のフックは`package-lock.json`の直接編集を拒否します。
 
 ```ts
-import { defineHooks, loadHookModules } from "agent-hook-kit";
+import { defineDetector, defineHookModule, deny } from "agent-hook-kit";
 
-const modules = await loadHookModules(new URL("./functions/", import.meta.url));
-export default defineHooks({ modules });
+const protectLockfile = defineDetector({
+  id: "example.protect-lockfile",
+  intent: "enforce",
+  on: "tool.before",
+
+  detect({ event }) {
+    if (event.data.tool.kind !== "file.mutation") return;
+
+    const editsLockfile = event.data.tool.changes.some(
+      ({ path }) => path === "package-lock.json",
+    );
+
+    if (editsLockfile) {
+      return deny("Use the package manager to update package-lock.json.");
+    }
+  },
+});
+
+export default defineHookModule({ detectors: [protectLockfile] });
 ```
 
-利用projectがES moduleとして設定されていない場合は、`.mts` / `.hook.mts`を使用します。同じHook IDが重複している場合は、同じruleを二重実行せず、config読込時に失敗します。
+Claude CodeとCodex CLIから同じAgent Hook Kitの設定を呼び出すと、このモジュールの判定が両方で動きます。それぞれの入力形式に合わせて判定処理を二重に実装する必要はありません。
 
-CLIへ`--error-log <path>`を渡すと、payloadを含まないAdapter errorと起動errorを、確認しやすいJSON Linesファイルへ記録できます。
+同じ仕組みで、次のようなフックを作れます。
 
-Project Hookのtestにpackage scriptは不要です。testを`.claude/hooks/<hook-directory>/tests/*.hook.test.ts`（または`.mts`）へ置き、利用中のpackage managerからCLIを実行します。例えばpnpmでは次のように実行します。
+- コマンド実行やファイル編集の前に、操作を許可・警告・拒否する
+- ツール実行後の結果を検査する
+- ユーザーがプロンプトを送信したとき、回答に必要な指示を追加する
+- セッションの開始時やエージェントの停止時に処理を実行する
+
+## 仕組み
+
+Claude CodeとCodex CLIは、フックへ渡すデータと、フックから受け取る結果の形式が異なります。Agent Hook Kitはその違いを変換し、共通のTypeScriptコードを呼び出します。
+
+```text
+Claude Code ─┐
+             ├─→ Agent Hook Kit ─→ 共通のフック ─→ 各CLI用の結果
+Codex CLI ───┘
+```
+
+フックを書くときは、処理するタイミングを`on`で指定します。
+
+| タイミング | `on`に指定する値 | 対応する実行環境 |
+|---|---|---|
+| ツール実行前 | `tool.before` | Claude Code / Codex CLI |
+| ツール実行後 | `tool.after` | Claude Code / Codex CLI |
+| プロンプト送信時 | `user.prompt.submit` | Claude Code / Codex CLI |
+| セッション開始時 | `session.start` | Claude Code / Codex CLI |
+| エージェント停止時 | `agent.stop` | Claude Code / Codex CLI |
+| worktreeの作成・削除時 | `worktree.create` / `worktree.remove` | Claude Codeのみ |
+
+実行環境ごとの差分と検証済みバージョンは[Runtime互換性](./COMPATIBILITY.ja.md)に記載しています。
+
+## フックを増やす
+
+フックは`*.hook.ts`または`*.hook.mts`として別々のファイルに置けます。付属の読み込み機能がファイル名順に自動で読み込むため、フックを追加するたびに登録用ファイルを編集する必要がなく、複数人で追加するときのGit上の競合も減らせます。
+
+テストには付属のtestkitを利用できます。導入先の`package.json`へテストコマンドを追加しなくても、次のコマンドでフックのテストを実行できます。
 
 ```sh
-pnpm exec agent-hook-kit test
+npx agent-hook-kit test
 ```
 
-CLIは単一のtest directoryを探索し、test Moduleをファイル名順に読み込み、契約違反があれば0以外の終了codeを返します。標準外の配置や候補が複数ある場合に限り、`--tests <path>`で明示できます。
+ファイル配置、Claude CodeとCodex CLIへの登録、テストの書き方は[インストールガイド](./INSTALLATION.ja.md)を参照してください。
 
-このpackageはalpha版としてnpmで公開されています。
+## ドキュメント
 
 - [インストール](./INSTALLATION.ja.md)
 - [アーキテクチャ](./ARCHITECTURE.ja.md)
