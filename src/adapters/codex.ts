@@ -43,9 +43,28 @@ export function decodeCodexPreToolUse(payload: unknown): ToolBeforeEvent {
   }
 
   if (input.tool_name !== "apply_patch") {
-    throw new TypeError(
-      `Codex PreToolUse tool is not supported yet: ${input.tool_name}`,
-    );
+    return {
+      schemaVersion: 1,
+      id: input.tool_use_id,
+      kind: "tool.before",
+      runtime: "codex",
+      cwd: input.cwd,
+      sessionId: input.session_id,
+      data: {
+        tool: {
+          kind: "other",
+          name: input.tool_name,
+          input: input.tool_input,
+        },
+      },
+      source: {
+        runtime: "codex",
+        event: "PreToolUse",
+        turnId: input.turn_id,
+        toolName: input.tool_name,
+        toolUseId: input.tool_use_id,
+      },
+    };
   }
 
   const applyPatch = parseCodexApplyPatchInput(input.tool_input);
