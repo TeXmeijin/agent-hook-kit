@@ -670,6 +670,111 @@ describe("PreToolUse contract", () => {
     });
   });
 
+  it("Claudeの個別mappingを持たないtoolをother toolとしてDetectorへ渡す", async () => {
+    const detector = defineDetector({
+      id: "test.observe-other-tool",
+      intent: "observe",
+      on: "tool.before",
+
+      detect() {
+        return undefined;
+      },
+    });
+    const hooks = createHookTestkit(defineHooks({ detectors: [detector] }));
+
+    const result = await hooks.run({
+      runtime: "claude",
+      payload: {
+        session_id: "session-other-claude",
+        transcript_path: "/tmp/transcript.jsonl",
+        cwd: "/workspace/sample-project",
+        hook_event_name: "PreToolUse",
+        tool_name: "WebFetch",
+        tool_use_id: "tool-other-claude",
+        tool_input: {
+          url: "https://example.test/spec",
+          prompt: "read the spec",
+        },
+      },
+    });
+
+    expect(result.event).toEqual({
+      schemaVersion: 1,
+      id: "tool-other-claude",
+      kind: "tool.before",
+      runtime: "claude",
+      cwd: "/workspace/sample-project",
+      sessionId: "session-other-claude",
+      data: {
+        tool: {
+          kind: "other",
+          name: "WebFetch",
+          input: {
+            url: "https://example.test/spec",
+            prompt: "read the spec",
+          },
+        },
+      },
+      source: {
+        runtime: "claude",
+        event: "PreToolUse",
+        toolName: "WebFetch",
+        toolUseId: "tool-other-claude",
+      },
+    });
+    expect(result.diagnostics ?? []).toEqual([]);
+  });
+
+  it("Codexの個別mappingを持たないtoolも同じother toolとして渡す", async () => {
+    const detector = defineDetector({
+      id: "test.observe-other-tool",
+      intent: "observe",
+      on: "tool.before",
+
+      detect() {
+        return undefined;
+      },
+    });
+    const hooks = createHookTestkit(defineHooks({ detectors: [detector] }));
+
+    const result = await hooks.run({
+      runtime: "codex",
+      payload: {
+        session_id: "session-other-codex",
+        transcript_path: "/tmp/transcript.jsonl",
+        cwd: "/workspace/sample-project",
+        hook_event_name: "PreToolUse",
+        model: "gpt-5.6-codex",
+        turn_id: "turn-other-codex",
+        tool_name: "web_search",
+        tool_use_id: "tool-other-codex",
+        tool_input: {
+          query: "agent hook kit",
+        },
+      },
+    });
+
+    expect(result.event).toMatchObject({
+      kind: "tool.before",
+      runtime: "codex",
+      data: {
+        tool: {
+          kind: "other",
+          name: "web_search",
+          input: { query: "agent hook kit" },
+        },
+      },
+      source: {
+        runtime: "codex",
+        event: "PreToolUse",
+        turnId: "turn-other-codex",
+        toolName: "web_search",
+        toolUseId: "tool-other-codex",
+      },
+    });
+    expect(result.diagnostics ?? []).toEqual([]);
+  });
+
   it("Codex payload検証エラーはenforce Detectorがあればfail-closedにする", async () => {
     const protectPricing = defineDetector({
       id: "sample-project.protect-pricing",

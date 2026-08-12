@@ -50,6 +50,53 @@ describe("PostToolUse contract", () => {
     }]);
   });
 
+  it("個別mappingを持たないtoolのresponseをDetectorから読める", async () => {
+    const warnOnFailedFetch = defineDetector({
+      id: "test.warn-on-failed-fetch",
+      intent: "advise",
+      on: "tool.after",
+
+      detect({ event }) {
+        const tool = event.data.tool;
+        if (tool.kind !== "other" || tool.name !== "WebFetch") return;
+
+        return typeof event.data.response === "string"
+            && event.data.response.includes("HTTP 404")
+          ? warn("取得に失敗した。経路を変えて再取得すること。")
+          : undefined;
+      },
+    });
+    const hooks = createHookTestkit(defineHooks({
+      detectors: [warnOnFailedFetch],
+    }));
+
+    const result = await hooks.run({
+      runtime: "claude",
+      nativeEvent: "PostToolUse",
+      payload: {
+        session_id: "claude-session",
+        transcript_path: "/tmp/claude.jsonl",
+        cwd: "/workspace",
+        hook_event_name: "PostToolUse",
+        tool_name: "WebFetch",
+        tool_use_id: "tool-fetch",
+        tool_input: { url: "https://example.test/gone" },
+        tool_response: "The server returned HTTP 404 Not Found.",
+      },
+    });
+
+    expect(result.effects).toEqual([{
+      kind: "warn",
+      message: "取得に失敗した。経路を変えて再取得すること。",
+    }]);
+    expect(JSON.parse(result.rendered.stdout)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PostToolUse",
+        additionalContext: "取得に失敗した。経路を変えて再取得すること。",
+      },
+    });
+  });
+
   it("decodes Claude Write and returns native additionalContext", async () => {
     const hooks = createHookTestkit(defineHooks({
       detectors: [warnAfterFileMutation],

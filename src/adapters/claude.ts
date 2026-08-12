@@ -92,9 +92,27 @@ export function decodeClaudePreToolUse(payload: unknown): ToolBeforeEvent {
   }
 
   if (input.tool_name !== "Edit" && input.tool_name !== "Write") {
-    throw new TypeError(
-      `Claude PreToolUse tool is not supported yet: ${input.tool_name}`,
-    );
+    return {
+      schemaVersion: 1,
+      id: input.tool_use_id,
+      kind: "tool.before",
+      runtime: "claude",
+      cwd: input.cwd,
+      sessionId: input.session_id,
+      data: {
+        tool: {
+          kind: "other",
+          name: input.tool_name,
+          input: input.tool_input,
+        },
+      },
+      source: {
+        runtime: "claude",
+        event: "PreToolUse",
+        toolName: input.tool_name,
+        toolUseId: input.tool_use_id,
+      },
+    };
   }
 
   const change = input.tool_name === "Edit"
