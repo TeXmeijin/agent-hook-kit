@@ -1,6 +1,6 @@
 {
   "name": "agent-hook-kit",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-alpha.1",
   "description": "Typed, portable lifecycle hooks for coding agents",
   "type": "module",
   "license": "MIT",
